@@ -478,6 +478,7 @@
             </select>
           </div>
         </div>
+
         <div class="form-group" style="margin-bottom: 14px;">
           <label>ملاحظات / رقم العملية (اختياري)</label>
           <input type="text" id="payNote" class="form-control" placeholder="مثلاً: تم الدفع للحارس أو انستا باي..." />
@@ -485,6 +486,46 @@
         <div style="display: flex; gap: 8px; justify-content: flex-end;">
           <button type="button" class="btn btn-outline" onclick="closePaymentModal()">إلغاء</button>
           <button type="submit" class="btn btn-success" id="paySubmitBtn">✅ تأكيد</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Payment Correction Modal -->
+  <div class="modal-overlay" id="paymentCorrectionModal">
+    <div class="modal-box" style="max-width: 520px;">
+      <div class="modal-header">
+        <strong>✏️ تصحيح تسجيل الدفع</strong>
+        <button class="modal-close" onclick="closePaymentCorrectionModal()">✕</button>
+      </div>
+      <form id="paymentCorrectionForm">
+        <input type="hidden" id="correctPayId" />
+        <input type="hidden" id="correctRequestId" />
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>الوحدة / الساكن</label>
+          <input type="text" id="correctPayAptLabel" class="form-control" readonly style="background: #f8fafc; font-weight: 700;" />
+        </div>
+        <div class="form-grid" style="margin-bottom: 10px;">
+          <div class="form-group"><label>شهر الاستحقاق الصحيح</label><input type="month" id="correctPayMonth" class="form-control" required /></div>
+          <div class="form-group"><label>المبلغ</label><input type="number" id="correctPayAmount" class="form-control" min="0" step="0.01" required /></div>
+          <div class="form-group"><label>تاريخ الدفع الفعلي</label><input type="date" id="correctPayDate" class="form-control" required /></div>
+          <div class="form-group">
+            <label>طريقة الدفع</label>
+            <select id="correctPayMethod" class="form-control">
+              <option value="كاش للحارس">كاش للحارس</option>
+              <option value="انستا باي">انستا باي</option>
+              <option value="فودافون كاش">فودافون كاش</option>
+              <option value="تحويل بنكي">تحويل بنكي</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label>ملاحظة التصحيح</label>
+          <input type="text" id="correctPayNote" class="form-control" placeholder="مثلاً: تصحيح شهر الدفع من يناير إلى ديسمبر" />
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-outline" onclick="closePaymentCorrectionModal()">إلغاء</button>
+          <button type="submit" class="btn btn-warning">💾 حفظ التصحيح</button>
         </div>
       </form>
     </div>
@@ -501,6 +542,17 @@
       <div id="waSummaryPreview" style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.83rem; text-align: right; margin-bottom: 14px;"></div>
       <div id="waAdminButtonsBox" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;"></div>
       <button type="button" class="btn btn-outline" style="width: 100%;" onclick="closeWaNotifyModal()">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- Resident Approval Notification Modal -->
+  <div class="modal-overlay" id="waApprovalModal">
+    <div class="modal-box" style="max-width: 440px; text-align: center;">
+      <div style="font-size: 2.5rem; margin-bottom: 4px;">✅</div>
+      <h3 style="margin-bottom: 6px; color: var(--success);">تم اعتماد الدفع</h3>
+      <div id="waApprovalSummary" style="background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.83rem; text-align: right; margin-bottom: 14px;"></div>
+      <a id="waApprovalLink" href="#" target="_blank" class="btn btn-whatsapp" style="width: 100%; margin-bottom: 8px;">💬 إرسال تأكيد الاعتماد للسكان على واتساب</a>
+      <button type="button" class="btn btn-outline" style="width: 100%;" onclick="closeWaApprovalModal()">إغلاق</button>
     </div>
   </div>
 
@@ -1091,7 +1143,137 @@
       document.getElementById('payModalTotalLabel').textContent = formatMoney(tot);
     }
     function closePaymentModal() { document.getElementById('paymentModal').classList.remove('open'); }
+    function closePaymentCorrectionModal() { document.getElementById('paymentCorrectionModal').classList.remove('open'); }
+    function openPaymentCorrectionModal(payId) {
+      const pay = appData.payments.find(p => p.id === payId); if (!pay) return;
+      const apt = appData.apartments.find(a => a.id === pay.aptId);
+      document.getElementById('correctRequestId').value = '';
+      document.getElementById('correctPayId').value = pay.id;
+      document.getElementById('correctPayAptLabel').value = apt ? `${formatFloor(apt.floor)} - ${apt.name}` : 'وحدة غير معروفة';
+      document.getElementById('correctPayMonth').value = pay.month || getSelectedMonth();
+      document.getElementById('correctPayAmount').value = Number(pay.amount) || 0;
+      document.getElementById('correctPayDate').value = pay.date || getTodayStr();
+      document.getElementById('correctPayMethod').value = pay.method || 'كاش للحارس';
+      document.getElementById('correctPayNote').value = pay.note || '';
+      document.getElementById('paymentCorrectionModal').classList.add('open');
+    }
+    function openRequestCorrectionModal(reqId) {
+      const req = appData.requests.find(r => r.id === reqId); if (!req) return;
+      const apt = appData.apartments.find(a => a.id === req.aptId);
+      const firstMonth = Array.isArray(req.months) && req.months.length ? req.months[0] : null;
+      document.getElementById('correctRequestId').value = req.id;
+      document.getElementById('correctPayId').value = '';
+      document.getElementById('correctPayAptLabel').value = apt ? `${formatFloor(apt.floor)} - ${apt.name}` : 'وحدة غير معروفة';
+      document.getElementById('correctPayMonth').value = firstMonth ? firstMonth.month : getSelectedMonth();
+      document.getElementById('correctPayAmount').value = firstMonth ? Number(firstMonth.amount) || 0 : Number(req.totalAmount) || 0;
+      document.getElementById('correctPayDate').value = req.date || getTodayStr();
+      document.getElementById('correctPayMethod').value = req.method || 'كاش للحارس';
+      document.getElementById('correctPayNote').value = req.note || '';
+      document.getElementById('paymentCorrectionModal').classList.add('open');
+    }
+
+    document.getElementById('paymentCorrectionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!isAdmin) { alert('التصحيح متاح للأدمن فقط.'); return; }
+      const reqId = document.getElementById('correctRequestId').value;
+      if (reqId) {
+        const req = appData.requests.find(r => r.id === reqId); if (!req) return;
+        const oldMonth = Array.isArray(req.months) && req.months.length ? req.months[0].month : '';
+        const newMonth = document.getElementById('correctPayMonth').value;
+        const newDate = document.getElementById('correctPayDate').value;
+        const newAmount = Number(document.getElementById('correctPayAmount').value);
+        if (!newMonth || !newDate || !Number.isFinite(newAmount) || newAmount < 0) {
+          alert('برجاء إدخال شهر وتاريخ ومبلغ صحيحين.');
+          return;
+        }
+        req.previousSnapshot = {
+          months: JSON.parse(JSON.stringify(req.months || [])),
+          date: req.date,
+          amount: req.totalAmount,
+          method: req.method,
+          note: req.note || ''
+        };
+        req.months = [{ month: newMonth, amount: newAmount }];
+        req.totalAmount = newAmount;
+        req.date = newDate;
+        req.method = document.getElementById('correctPayMethod').value;
+        req.note = document.getElementById('correctPayNote').value.trim();
+        req.correctedBy = currentAdminName;
+        req.correctedAt = new Date().toISOString();
+        saveLocal();
+        await cloudPut(`requests/${req.id}`, req);
+        closePaymentCorrectionModal();
+        await approveRequest(req.id);
+        alert(`تم تصحيح شهر الطلب${oldMonth !== newMonth ? ` من ${formatMonthAr(oldMonth)} إلى ${formatMonthAr(newMonth)}` : ''} واعتماد الدفع بنجاح ✅`);
+        return;
+      }
+      const payId = document.getElementById('correctPayId').value;
+      const pay = appData.payments.find(p => p.id === payId); if (!pay) return;
+      const oldMonth = pay.month;
+      const newMonth = document.getElementById('correctPayMonth').value;
+      const newDate = document.getElementById('correctPayDate').value;
+      const newAmount = Number(document.getElementById('correctPayAmount').value);
+      if (!newMonth || !newDate || !Number.isFinite(newAmount) || newAmount < 0) {
+        alert('برجاء إدخال شهر وتاريخ ومبلغ صحيحين.');
+        return;
+      }
+
+      const duplicate = appData.payments.find(p =>
+        p.id !== payId && p.aptId === pay.aptId && p.month === newMonth
+      );
+      if (duplicate) {
+        if (!confirm(`يوجد تسجيل دفع بالفعل لشهر ${formatMonthAr(newMonth)} لهذه الوحدة. هل تريد دمج التصحيح واستبدال التسجيل الموجود؟`)) return;
+        appData.payments = appData.payments.filter(p => p.id !== duplicate.id);
+        await cloudDelete(`payments/${duplicate.id}`);
+      }
+
+      const previousSnapshot = { month: pay.month, date: pay.date, amount: pay.amount, method: pay.method, note: pay.note || '' };
+      const correctionNote = document.getElementById('correctPayNote').value.trim();
+      pay.month = newMonth;
+      pay.date = newDate;
+      pay.amount = newAmount;
+      pay.method = document.getElementById('correctPayMethod').value;
+      pay.note = correctionNote;
+      pay.correctedBy = currentAdminName;
+      pay.correctedAt = new Date().toISOString();
+      pay.previousSnapshot = previousSnapshot;
+
+      saveLocal();
+      await cloudPut(`payments/${pay.id}`, pay);
+      closePaymentCorrectionModal();
+      renderAll();
+      alert(`تم تصحيح السجل${oldMonth !== newMonth ? ` من ${formatMonthAr(oldMonth)} إلى ${formatMonthAr(newMonth)}` : ''} بنجاح ✅`);
+    });
     function closeWaNotifyModal() { document.getElementById('waNotifyModal').classList.remove('open'); }
+    function closeWaApprovalModal() { document.getElementById('waApprovalModal').classList.remove('open'); }
+    function showResidentApprovalModal(req) {
+      const apt = appData.apartments.find(a => a.id === req.aptId);
+      if (!apt) return;
+      const bName = appData.settings.buildingName || 'برج الريماس';
+      const cur = appData.settings.currency || 'ج.م';
+      const monthsText = (req.months || []).map(m => formatMonthAr(m.month)).join(' و ');
+      const total = (req.months || []).reduce((sum, m) => sum + (Number(m.amount) || 0), 0);
+      const message = [
+        'السلام عليكم أ/ ' + apt.name + '،',
+        `تم اعتماد دفع اشتراك خدمات ${bName} (${formatFloor(apt.floor)}).`,
+        `الشهر/الشهور: ${monthsText || '-'}`,
+        `المبلغ المعتمد: ${formatMoney(total)} ${cur}`,
+        `تاريخ الدفع: ${req.date || getTodayStr()}`,
+        `اعتمدت المعاملة بواسطة: ${currentAdminName}`,
+        'شكراً لحضرتك.'
+      ].join('\n');
+
+      document.getElementById('waApprovalSummary').innerHTML = `
+        <div><strong>الوحدة:</strong> ${escapeHTML(formatFloor(apt.floor))} - ${escapeHTML(apt.name)}</div>
+        <div><strong>الشهور:</strong> ${escapeHTML(monthsText)}</div>
+        <div><strong>المبلغ:</strong> ${formatMoney(total)} ${escapeHTML(cur)}</div>
+      `;
+      const phone = formatPhoneForWA(apt.phone);
+      document.getElementById('waApprovalLink').href = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(message)}`
+        : `https://wa.me/?text=${encodeURIComponent(message)}`;
+      document.getElementById('waApprovalModal').classList.add('open');
+    }
 
     function showWaNotifyModal(apt, req) {
       const monthsText = req.months.map(m => formatMonthAr(m.month)).join(' و ');
@@ -1200,6 +1382,7 @@
       }
       appData.requests = appData.requests.filter(r => r.id !== reqId);
       saveLocal(); await cloudDelete(`requests/${reqId}`);
+      showResidentApprovalModal(req);
     }
 
     async function rejectRequest(reqId) {
@@ -1426,7 +1609,7 @@
           if (pay.note) details += `<span class="sub-note">${escapeHTML(pay.note)}</span>`;
         }
         const btn = isPaid
-          ? `<button class="btn btn-outline btn-sm" onclick="undoPayment('${pay.id}')">↩️ إلغاء</button>` + (arrears.length > 0 ? `<button class="btn btn-warning btn-sm" onclick="openPaymentModal('${apt.id}','admin')">💵 متأخرات</button>` : '')
+          ? `<button class="btn btn-outline btn-sm" onclick="undoPayment('${pay.id}')">↩️ إلغاء</button><button class="btn btn-warning btn-sm" onclick="openPaymentCorrectionModal('${pay.id}')">✏️ تصحيح</button>` + (arrears.length > 0 ? `<button class="btn btn-warning btn-sm" onclick="openPaymentModal('${apt.id}','admin')">💵 متأخرات</button>` : '')
           : `<button class="btn btn-success btn-sm" onclick="openPaymentModal('${apt.id}','admin')">💵 تسجيل دفع</button>`;
 
         rows.push(`
@@ -1464,6 +1647,7 @@
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <button class="btn btn-success btn-sm" onclick="approveRequest('${req.id}')">✅ اعتماد وتأكيد الدفع</button>
+              <button class="btn btn-warning btn-sm" onclick="openRequestCorrectionModal('${req.id}')">✏️ تصحيح الشهر واعتماد</button>
               <button class="btn btn-danger btn-sm" onclick="rejectRequest('${req.id}')">❌ رفض</button>
             </div>
           </div>
